@@ -112,6 +112,47 @@ def main():
             
         process_target(target)
 
+def print_company_info(info):
+    """
+    기업 정보를 터미널에 상세하게 출력합니다.
+    """
+    print("=" * 60)
+    print(f"  🏢 {info.get('기업명', '기업명 없음')}")
+    print("=" * 60)
+    
+    fields = [
+        ('회사명(영문)', info.get('회사명(영문)', '')),
+        ('대표자명', info.get('대표자명', '')),
+        ('사업자등록번호', info.get('사업자등록번호', '')),
+        ('법인등록번호', info.get('법인등록번호', '')),
+        ('법인구분', info.get('법인구분', '')),
+        ('법인형태', info.get('법인형태', '')),
+        ('과세유형', info.get('과세유형', '')),
+        ('설립일', info.get('설립일', '')),
+        ('업종분류', info.get('업종분류', '')),
+        ('상태', info.get('상태', '')),
+        ('전화번호', info.get('전화번호', '')),
+        ('팩스번호', info.get('팩스번호', '')),
+        ('홈페이지', info.get('홈페이지', '')),
+        ('회사주소', info.get('회사주소', '')),
+        ('종업원수', info.get('종업원수', ''))
+    ]
+    
+    # 2단 컬럼 출력 (가독성 향상)
+    for i in range(0, len(fields), 2):
+        key1, val1 = fields[i]
+        line = f"{key1.ljust(10)}: {val1}"
+        
+        if i + 1 < len(fields):
+            key2, val2 = fields[i+1]
+            # 공백 채우기로 정렬 맞춤 (한글 폭 고려하여 탭 활용하거나 여유 있게)
+            padding = " " * max(0, 40 - len(line.encode('cp949', errors='ignore'))) 
+            line += f"{padding} | {key2.ljust(10)}: {val2}"
+            
+        print(line)
+        
+    print("-" * 60)
+
 def process_target(target):
     # 파일인지 확인
     if os.path.isfile(target):
@@ -132,7 +173,6 @@ def process_target(target):
                 return
         
         print(f"{len(biz_numbers)} 건의 조회를 시작합니다...")
-        print(f"{len(biz_numbers)} 건의 조회를 시작합니다...")
         
         for i, num in enumerate(biz_numbers):
             print(f"[{i+1}/{len(biz_numbers)}] 조회 중: {num}")
@@ -141,6 +181,9 @@ def process_target(target):
             # 검색 기준 번호가 사업자번호로 식별되도록 함 (결과에 없으면 입력값 사용)
             if not info.get('사업자등록번호'):
                  info['사업자등록번호'] = num
+
+            # 터미널 출력
+            print_company_info(info)
 
             save_to_excel(info)
             time.sleep(1) # 차단 방지를 위한 지연
@@ -154,14 +197,13 @@ def process_target(target):
         if "error" in info and info["error"]:
              print(f"❌ 오류: {info['error']}")
         else:
-            print("-" * 40)
-            print(f"🏢 기업명    : {info.get('기업명', '-')}")
-            print(f"📊 기업규모  : {info.get('기업규모', '')}")
-            print("-" * 40)
-            
-            # 결과 저장
             if not info.get('사업자등록번호'):
                  info['사업자등록번호'] = target
+            
+            # 결과 출력
+            print_company_info(info)
+            
+            # 결과 저장
             save_to_excel(info)
             print("결과를 searchresult.xlsx에 저장했습니다.")
 
