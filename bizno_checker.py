@@ -66,21 +66,70 @@ def get_biz_info(biz_number):
         title_tag = soup.find('title')
         company_name = ""
         if title_tag:
-             company_name = title_tag.text.strip().split('(')[0].strip()
+             company_name = title_tag.text.strip()
         
         if "검색결과가 없습니다" in response.text or company_name == "bizno.net":
             # 검색 결과 없음
             return {}
 
-        # 상세 정보 추출 (og:description)
-        og_desc = soup.find('meta', attrs={'property': 'og:description'})
+        # 상세 정보 추출 (og:description & Table)
         info = {"기업명": company_name}
         
+        # 1. og:description 파싱 (기본 정보)
+        og_desc = soup.find('meta', attrs={'property': 'og:description'})
         if og_desc:
             parsed_info = parse_og_description(og_desc.get('content', ''))
             info.update(parsed_info)
-        else:
-            info["상태"] = "정보 검색 실패"
+        
+        # 2. HTML Table 파싱 (추가 정보)
+        # 테이블 내의 th, td 구조를 찾아서 매핑
+        table_map = {
+            "회사명(영문)": "회사명(영문)",
+            "국세청산업분류": "국세청산업분류",
+            "업태": "업태",
+            "종목": "종목",
+            "주요제품": "주요제품",
+            "전화번호": "전화번호",
+            "팩스번호": "팩스번호",
+            "기업규모": "기업규모",
+            "법인구분": "법인구분",
+            "과세유형": "과세유형",
+            "법인형태": "법인형태",
+            "설립일": "등록일", # 매핑 변경
+            "홈페이지": "홈페이지",
+            "IR홈페이지": "IR홈페이지",
+            "회사이메일": "회사이메일",
+            "대표자명": "대표자명",
+            "상태": "사업자 현재 상태", # 매핑 변경
+            "사업자등록번호": "사업자등록번호",
+            "법인등록번호": "법인등록번호",
+            "종업원수": "종업원수",
+            "우편번호": "우편번호",
+            "영문주소": "영문주소",
+            "회사주소": "회사주소",
+            "관할세무서": "관할세무서",
+            "결산월": "결산월"
+        }
+
+        tables = soup.find_all('table')
+        for table in tables:
+            rows = table.find_all('tr')
+            for row in rows:
+                th = row.find('th')
+                td = row.find('td')
+                if th and td:
+                    header_text = th.text.strip().replace(" ", "") # 공백 제거하여 비교
+                    value_text = td.text.strip()
+                    
+                    # 매핑 확인
+                    for search_key, save_key in table_map.items():
+                        # 단순 포함 여부 또는 정확한 매칭 확인
+                        # 예: "대표자명" -> header_text "대표자명"
+                        if search_key.replace(" ", "") in header_text:
+                            # 이미 og:description에서 가져온 값이 있어도 테이블 값이 더 정확할 수 있으므로 덮어쓰거나 채움
+                            # 단, 빈 값은 덮어쓰지 않음
+                            if value_text:
+                                info[save_key] = value_text
 
         return info
         
@@ -122,20 +171,26 @@ def print_company_info(info):
     
     fields = [
         ('회사명(영문)', info.get('회사명(영문)', '')),
+        ('국세청산업분류', info.get('국세청산업분류', '')),
+        ('업태', info.get('업태', '')),
+        ('종목', info.get('종목', '')),
+        ('주요제품', info.get('주요제품', '')),
+        ('전화번호', info.get('전화번호', '')),
+        ('팩스번호', info.get('팩스번호', '')),
+        ('기업규모', info.get('기업규모', '')),
+        ('법인구분', info.get('법인구분', '')),
+        ('과세유형', info.get('과세유형', '')),
+        ('법인형태', info.get('법인형태', '')),
+        ('등록일', info.get('등록일', '')),
+        ('홈페이지', info.get('홈페이지', '')),
         ('대표자명', info.get('대표자명', '')),
         ('사업자등록번호', info.get('사업자등록번호', '')),
         ('법인등록번호', info.get('법인등록번호', '')),
-        ('법인구분', info.get('법인구분', '')),
-        ('법인형태', info.get('법인형태', '')),
-        ('과세유형', info.get('과세유형', '')),
-        ('설립일', info.get('설립일', '')),
-        ('업종분류', info.get('업종분류', '')),
-        ('상태', info.get('상태', '')),
-        ('전화번호', info.get('전화번호', '')),
-        ('팩스번호', info.get('팩스번호', '')),
-        ('홈페이지', info.get('홈페이지', '')),
-        ('회사주소', info.get('회사주소', '')),
-        ('종업원수', info.get('종업원수', ''))
+        ('종업원수', info.get('종업원수', '')),
+        ('우편번호', info.get('우편번호', '')),
+        ('주소', info.get('회사주소', '')), # 공간 절약을 위해 '주소'로 표기
+        ('관할세무서', info.get('관할세무서', '')),
+        ('결산월', info.get('결산월', ''))
     ]
     
     # 1단 컬럼 출력 (한 줄에 하나씩)
@@ -179,7 +234,7 @@ def process_target(target):
             print_company_info(info)
 
             save_to_excel(info)
-            time.sleep(1) # 차단 방지를 위한 지연
+            time.sleep(3) # 차단 방지를 위한 지연 (3초)
             
         print(f"\n조회 완료! 결과가 searchresult.xlsx에 저장되었습니다.")
         
@@ -206,9 +261,11 @@ def save_to_excel(data):
     """
     filename = "searchresult.xlsx"
     columns = [
-        '기업명', '회사명(영문)', '법인구분', '과세유형', '법인형태', 
-        '홈페이지', '업종분류', '상태', '설립일', '대표자명', 
-        '전화번호', '팩스번호', '회사주소', '종업원수', '사업자등록번호', '법인등록번호'
+        '기업명', '회사명(영문)', '국세청산업분류', '업태', '종목', '주요제품',
+        '전화번호', '팩스번호', '기업규모', '법인구분', '과세유형', '법인형태',
+        '등록일', '홈페이지', 'IR홈페이지', '회사이메일', '대표자명',
+        '사업자 현재 상태', '사업자등록번호', '법인등록번호', '종업원수',
+        '우편번호', '영문주소', '회사주소', '관할세무서', '결산월'
     ]
     
     # 데이터 정제 (컬럼에 없는 키는 무시, 없는 컬럼은 빈 문자열)
