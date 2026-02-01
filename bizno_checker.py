@@ -117,7 +117,7 @@ def print_company_info(info):
     기업 정보를 터미널에 상세하게 출력합니다.
     """
     print("=" * 60)
-    print(f"  🏢 {info.get('기업명', '기업명 없음')}")
+    print(f"  [기업] {info.get('기업명', '기업명 없음')}")
     print("=" * 60)
     
     fields = [
@@ -138,20 +138,13 @@ def print_company_info(info):
         ('종업원수', info.get('종업원수', ''))
     ]
     
-    # 2단 컬럼 출력 (가독성 향상)
-    for i in range(0, len(fields), 2):
-        key1, val1 = fields[i]
-        line = f"{key1.ljust(10)}: {val1}"
-        
-        if i + 1 < len(fields):
-            key2, val2 = fields[i+1]
-            # 공백 채우기로 정렬 맞춤 (한글 폭 고려하여 탭 활용하거나 여유 있게)
-            padding = " " * max(0, 40 - len(line.encode('cp949', errors='ignore'))) 
-            line += f"{padding} | {key2.ljust(10)}: {val2}"
-            
-        print(line)
-        
+    # 1단 컬럼 출력 (한 줄에 하나씩)
+    for key, val in fields:
+        print(f"{key.ljust(15)}: {val}")
+
     print("-" * 60)
+
+
 
 def process_target(target):
     # 파일인지 확인
@@ -236,4 +229,9 @@ def save_to_excel(data):
         print(f"엑셀 저장 중 오류 발생: {e}")
 
 if __name__ == "__main__":
+    if sys.platform.startswith('win'):
+        try:
+             sys.stdout.reconfigure(encoding='utf-8')
+        except AttributeError:
+            pass
     main()
